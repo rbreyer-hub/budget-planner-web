@@ -220,6 +220,46 @@
       </section>
 
       <section class="card">
+        <h2 style="margin:0 0 6px">Upcoming Fees</h2>
+        <p class="muted">Real estate fees, annual fees, registrations. Each one comes out of your balance on its due date.</p>
+        <div class="row" style="margin-top:12px">
+          <div>
+            <label for="feeName">Fee name</label>
+            <input id="feeName" type="text" placeholder="e.g. HOA dues" />
+          </div>
+          <div class="mini">
+            <label for="feeAmount">Amount</label>
+            <input id="feeAmount" type="number" step="0.01" />
+          </div>
+          <div class="compact">
+            <label for="feeDate">Next due date</label>
+            <input id="feeDate" type="date" />
+          </div>
+          <div class="compact">
+            <label for="feeRepeat">Repeat</label>
+            <select id="feeRepeat">
+              <option value="once">One-time</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+          <div style="flex:0 0 auto;align-self:flex-end;">
+            <button id="addFee" style="width:auto;padding:8px 18px;">Add</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px">
+        <table>
+          <thead>
+            <tr><th>Fee</th><th>Amount</th><th>Next due</th><th>Repeat</th><th></th></tr>
+          </thead>
+          <tbody id="feeTable"></tbody>
+        </table>
+        </div>
+        <p id="feeTotal" class="muted" style="margin-top:8px"></p>
+      </section>
+
+      <section class="card">
         <div class="row" style="align-items:flex-end;">
           <h2 style="margin:0;flex:1">Additional Income / Deposits</h2>
         </div>
@@ -645,7 +685,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="auth.js?v=20261127a"></script>
-<script src="budget.js?v=20261208b"></script>
+<script src="budget.js?v=20261208c"></script>
 <script>
   /* Nav scroll state + mobile toggle + year + reveal animations */
   (function () {

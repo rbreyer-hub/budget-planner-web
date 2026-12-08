@@ -53,7 +53,8 @@ const makeDefaultState = () => ({
   incidentals: [],
   archivedIncidentals: {},
   loans: [],
-  funds: []
+  funds: [],
+  fees: []
 });
 
 let activeProfile = null;
@@ -178,6 +179,7 @@ const loadState = (callback) => {
         if (!state.archivedIncidentals) state.archivedIncidentals = {};
         if (!state.loans) state.loans = [];
         if (!state.funds) state.funds = [];
+        if (!state.fees) state.fees = [];
         normalizeBills();
       } else { state = makeDefaultState(); }
     } catch (e) { state = makeDefaultState(); }
@@ -275,6 +277,9 @@ const getTransactionsForDay = (day) => {
         txns.push({ name: bill.name, amount: amt, type: bill.type || "expense" });
     }
   });
+  (state.fees || []).forEach((fee) => {
+    if (feeFallsOn(fee, d)) txns.push({ name: fee.name + " (fee)", amount: Number(fee.amount||0), type: "expense" });
+  });
   (state.deposits || []).forEach((dep) => {
     if (dep.date && d.getTime() === startOfDay(toDate(dep.date)).getTime())
       txns.push({ name: dep.name, amount: Number(dep.amount||0), type: "income" });
@@ -306,6 +311,72 @@ const getTransactionsForDay = (day) => {
   });
   return txns;
 };
+
+/* ── Upcoming fees: one-time, or repeating monthly, quarterly or yearly from the first date ── */
+const FEE_REPEATS = { once: ['One-time', 0], monthly: ['Monthly', 1], quarterly: ['Quarterly', 3], yearly: ['Yearly', 12] };
+const feeStep = (fee) => (FEE_REPEATS[fee.repeat] || FEE_REPEATS.once)[1];
+/* The first date plus `months`; a day the month doesn't have (the 31st, Feb 29) falls on its last day */
+const feeDateAfter = (first, months) => {
+  const y = first.getFullYear(), m = first.getMonth() + months;
+  return new Date(y, m, Math.min(first.getDate(), new Date(y, m + 1, 0).getDate()));
+};
+/* The next date on or after `from`; a past one-time fee returns its own date */
+const nextFeeDate = (fee, from) => {
+  const first = startOfDay(toDate(fee.date)), step = feeStep(fee);
+  if (!step || first >= from) return first;
+  const apart = (from.getFullYear() - first.getFullYear()) * 12 + from.getMonth() - first.getMonth();
+  const next = feeDateAfter(first, Math.floor(apart / step) * step);
+  return next >= from ? next : feeDateAfter(first, (Math.floor(apart / step) + 1) * step);
+};
+const feeFallsOn = (fee, d) => !!fee.date && nextFeeDate(fee, d).getTime() === d.getTime();
+
+const renderFees = () => {
+  const body = document.getElementById('feeTable');
+  const today = startOfDay(new Date());
+  const yearOut = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
+  const rows = (state.fees || []).map((fee, i) => ({ fee, i, next: nextFeeDate(fee, today) }))
+    .sort((a, b) => (a.next < today) - (b.next < today) || a.next - b.next);
+  let total = 0;   // every payment in the next 12 months, so a monthly fee counts 12 times
+  rows.forEach(({ fee, next }) => {
+    for (let d = next; d >= today && d < yearOut; d = nextFeeDate(fee, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))) {
+      total += Number(fee.amount || 0);
+      if (!feeStep(fee)) break;
+    }
+  });
+  document.getElementById('feeTotal').textContent = rows.length ? `Due in the next 12 months: ${formatMoney(total)}` : '';
+  body.innerHTML = rows.length ? '' : '<tr><td colspan="5" class="muted" style="text-align:center">No fees added yet.</td></tr>';
+  rows.forEach(({ fee, i, next }) => {
+    const tr = document.createElement('tr');
+    const cells = [fee.name, formatMoney(Number(fee.amount || 0)),
+      next.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (next < today ? ' (past)' : ''),
+      (FEE_REPEATS[fee.repeat] || FEE_REPEATS.once)[0]];
+    cells.forEach(text => { const td = document.createElement('td'); td.textContent = text; tr.appendChild(td); });
+    const td = document.createElement('td');
+    td.innerHTML = `<button class="secondary" data-index="${i}" style="width:auto">Delete</button>`;
+    tr.appendChild(td);
+    body.appendChild(tr);
+  });
+};
+
+const refreshAfterFeeChange = () => {
+  renderFees(); saveState(); calculateEndingBalance(); renderNegativeAlert(); renderMonthlyExpenseSummary(); renderMonthlyBreakdown();
+};
+document.getElementById('addFee').addEventListener('click', () => {
+  const name = document.getElementById('feeName').value.trim();
+  const amount = parseFloat(document.getElementById('feeAmount').value);
+  const date = document.getElementById('feeDate').value;
+  if (!name || !(amount > 0) || !date) { showToast('Enter a name, amount and date for the fee'); return; }
+  if (!state.fees) state.fees = [];
+  state.fees.push({ name, amount, date, repeat: document.getElementById('feeRepeat').value });
+  ['feeName', 'feeAmount', 'feeDate'].forEach(id => { document.getElementById(id).value = ''; });
+  refreshAfterFeeChange();
+});
+document.getElementById('feeTable').addEventListener('click', (e) => {
+  const i = e.target.dataset.index;
+  if (i === undefined || !confirm(`Delete "${state.fees[i].name}"? It will be removed from your balance, including past dates.`)) return;
+  state.fees.splice(Number(i), 1);
+  refreshAfterFeeChange();
+});
 
 /* ── Month key helper ── */
 const monthKey = (dateStr) => {
@@ -1305,6 +1376,7 @@ const refreshAll = () => {
     renderIncidentals();
     renderLoans();
     renderFunds();
+    renderFees();
     calculateEndingBalance();
     renderNegativeAlert();
     renderMonthlyExpenseSummary();
@@ -1376,7 +1448,7 @@ const isProfileDataEmpty = (raw) => {
   let d; try { d = JSON.parse(raw); } catch (_) { return false; }  // unreadable -> never treat as empty
   const none = (a) => !a || (Array.isArray(a) ? a.length === 0 : Object.keys(a).length === 0);
   return Number(d.startingBalance || 0) === 0 && none(d.bills) && none(d.deposits) &&
-    none(d.incidentals) && none(d.archivedIncidentals) && none(d.loans) && none(d.funds);
+    none(d.incidentals) && none(d.archivedIncidentals) && none(d.loans) && none(d.funds) && none(d.fees);
 };
 
 const deleteEmptyProfiles = () => {
