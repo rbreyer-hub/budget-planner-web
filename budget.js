@@ -1903,7 +1903,7 @@ const runDebtPlannerSync = async (silent = false) => {
         ...existing,
         name: displayName,
         amount: existing.amountManual && debt.balance > 0.005 ? existing.amount : newAmount,   // a paid-off debt drops to 0 either way
-        ...(debt.dueDay > 0 ? { dueDay: debt.dueDay } : {}),
+        // the due day is not synced: an existing bill keeps the date set in the Budget
         ...(debt.firstPaymentDate ? { startDate: debt.firstPaymentDate } : {}),   // nothing is charged before the first payment
         manualPayments: withMirroredPayments(existing.manualPayments, debt)
       };
