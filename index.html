@@ -397,6 +397,15 @@
           <tbody id="billTable"></tbody>
         </table>
         </div>
+        <h3 style="margin: 20px 0 8px;">Fees</h3>
+        <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Amount</th><th>Repeat</th><th>Next Due</th></tr>
+          </thead>
+          <tbody id="billFeeTable"></tbody>
+        </table>
+        </div>
       </section>
 
       <section class="card" id="pausedBillsCard" style="display:none">
@@ -686,7 +695,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="auth.js?v=20261127a"></script>
-<script src="budget.js?v=20261208d"></script>
+<script src="budget.js?v=20261208e"></script>
 <script>
   /* Nav scroll state + mobile toggle + year + reveal animations */
   (function () {

@@ -358,6 +358,8 @@ const renderFees = () => {
   });
   document.getElementById('feeTotal').textContent = rows.length ? `Due in the next 12 months: ${formatMoney(total)}` : '';
   body.innerHTML = rows.length ? '' : '<tr><td colspan="5" class="muted" style="text-align:center">No fees added yet.</td></tr>';
+  const billBody = document.getElementById('billFeeTable');
+  billBody.innerHTML = rows.length ? '' : '<tr><td colspan="4" class="muted" style="text-align:center">No fees added yet. Add them under Upcoming Fees.</td></tr>';
   rows.forEach(({ fee, i, next }) => {
     const tr = document.createElement('tr');
     const cells = [fee.name, formatMoney(Number(fee.amount || 0)),
@@ -368,6 +370,9 @@ const renderFees = () => {
     td.style.whiteSpace = 'nowrap';
     td.innerHTML = `<button class="secondary" data-action="edit" data-index="${i}" style="width:auto;display:inline-block;margin-right:4px">Edit</button><button class="secondary" data-action="delete" data-index="${i}" style="width:auto;display:inline-block">Delete</button>`;
     tr.appendChild(td);
+    const billRow = document.createElement('tr');
+    [cells[0], cells[1], cells[3], cells[2]].forEach(text => { const c = document.createElement('td'); c.textContent = text; billRow.appendChild(c); });
+    billBody.appendChild(billRow);
     body.appendChild(tr);
   });
 };
