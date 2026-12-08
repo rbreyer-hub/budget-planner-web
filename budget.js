@@ -1874,6 +1874,10 @@ const runDebtPlannerSync = async (silent = false) => {
   if (strategy === 'snowball') activeDebts.sort((a, b) => a.balance - b.balance);
   else activeDebts.sort((a, b) => b.apr - a.apr);
   const focusDebtId = activeDebts[0]?.id || null;
+  // Minimums of paid-off debts roll into the focus debt, so the monthly snowball total doesn't shrink
+  const freedMin = debts.filter(d => d.type !== 'personal_loan' && !strategyExcluded.includes(d.id) && d.balance <= 0.005)
+    .reduce((s, d) => s + (d.minPayment || 0), 0);
+  const focusExtra = Math.round((extraPayment + freedMin) * 100) / 100;
 
   if (debts.length === 0) {
     if (!silent) alert('No debts found in Debt Planner.');
@@ -1887,11 +1891,11 @@ const runDebtPlannerSync = async (silent = false) => {
   let added = 0, updated = 0;
   debts.forEach(debt => {
     const existingIdx = state.bills.findIndex(b => b.debtId === debt.id);
-    const isFocus = debt.id === focusDebtId && extraPayment > 0;
+    const isFocus = debt.id === focusDebtId && focusExtra > 0;
     const baseMin = debt.minPayment || 0;
-    const newAmount = debt.balance > 0.005 ? baseMin + (isFocus ? extraPayment : 0) : 0;
+    const newAmount = debt.balance > 0.005 ? baseMin + (isFocus ? focusExtra : 0) : 0;
     const displayName = isFocus
-      ? `${debt.name} (min $${baseMin} + $${extraPayment} focus)`
+      ? `${debt.name} (min $${baseMin} + $${focusExtra} focus)`
       : debt.name;
     if (existingIdx >= 0) {
       const existing = state.bills[existingIdx];
