@@ -330,7 +330,20 @@ const nextFeeDate = (fee, from) => {
 };
 const feeFallsOn = (fee, d) => !!fee.date && nextFeeDate(fee, d).getTime() === d.getTime();
 
+let editingFee = null;   // { fee, shownDate } while the form is editing an existing fee
+const setFeeForm = (fee) => {
+  const shownDate = fee ? (() => { const d = nextFeeDate(fee, startOfDay(new Date())); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; })() : '';
+  editingFee = fee ? { fee, shownDate } : null;
+  document.getElementById('feeName').value = fee ? fee.name : '';
+  document.getElementById('feeAmount').value = fee ? fee.amount : '';
+  document.getElementById('feeDate').value = shownDate;
+  document.getElementById('feeRepeat').value = fee ? fee.repeat : 'once';
+  document.getElementById('addFee').textContent = fee ? 'Save' : 'Add';
+  document.getElementById('cancelFee').style.display = fee ? '' : 'none';
+};
+
 const renderFees = () => {
+  if (editingFee && !(state.fees || []).includes(editingFee.fee)) setFeeForm(null);   // budget switched or reloaded
   const body = document.getElementById('feeTable');
   const today = startOfDay(new Date());
   const yearOut = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
@@ -352,7 +365,8 @@ const renderFees = () => {
       (FEE_REPEATS[fee.repeat] || FEE_REPEATS.once)[0]];
     cells.forEach(text => { const td = document.createElement('td'); td.textContent = text; tr.appendChild(td); });
     const td = document.createElement('td');
-    td.innerHTML = `<button class="secondary" data-index="${i}" style="width:auto">Delete</button>`;
+    td.style.whiteSpace = 'nowrap';
+    td.innerHTML = `<button class="secondary" data-action="edit" data-index="${i}" style="width:auto;display:inline-block;margin-right:4px">Edit</button><button class="secondary" data-action="delete" data-index="${i}" style="width:auto;display:inline-block">Delete</button>`;
     tr.appendChild(td);
     body.appendChild(tr);
   });
@@ -367,12 +381,23 @@ document.getElementById('addFee').addEventListener('click', () => {
   const date = document.getElementById('feeDate').value;
   if (!name || !(amount > 0) || !date) { showToast('Enter a name, amount and date for the fee'); return; }
   if (!state.fees) state.fees = [];
-  state.fees.push({ name, amount, date, repeat: document.getElementById('feeRepeat').value });
-  ['feeName', 'feeAmount', 'feeDate'].forEach(id => { document.getElementById(id).value = ''; });
+  const repeat = document.getElementById('feeRepeat').value;
+  const index = editingFee ? state.fees.indexOf(editingFee.fee) : -1;
+  if (editingFee && index < 0) { setFeeForm(null); showToast('That fee changed. Click Edit again.'); return; }
+  if (index >= 0) {
+    // an untouched date keeps the original first date, so earlier payments stay in the balance
+    const { fee, shownDate } = editingFee;
+    state.fees[index] = { name, amount, repeat, date: date === shownDate && repeat === fee.repeat ? fee.date : date };
+  } else {
+    state.fees.push({ name, amount, date, repeat });
+  }
+  setFeeForm(null);
   refreshAfterFeeChange();
 });
+document.getElementById('cancelFee').addEventListener('click', () => setFeeForm(null));
 document.getElementById('feeTable').addEventListener('click', (e) => {
   const i = e.target.dataset.index;
+  if (e.target.dataset.action === 'edit') { setFeeForm(state.fees[i]); document.getElementById('feeName').focus(); return; }
   if (i === undefined || !confirm(`Delete "${state.fees[i].name}"? It will be removed from your balance, including past dates.`)) return;
   state.fees.splice(Number(i), 1);
   refreshAfterFeeChange();
