@@ -1976,10 +1976,8 @@ const runDebtPlannerSync = async (silent = false) => {
   if (strategy === 'snowball') activeDebts.sort((a, b) => a.balance - b.balance);
   else activeDebts.sort((a, b) => b.apr - a.apr);
   const focusDebtId = activeDebts[0]?.id || null;
-  // Minimums of paid-off debts roll into the focus debt, so the monthly snowball total doesn't shrink
-  const freedMin = debts.filter(d => d.type !== 'personal_loan' && !strategyExcluded.includes(d.id) && d.balance <= 0.005 && ((d.originalBalance || 0) > 0.005 || (d.payments || []).length))
-    .reduce((s, d) => s + (d.minPayment || 0), 0);
-  const focusExtra = Math.round((extraPayment + freedMin) * 100) / 100;
+  // Focus bill = its minimum + the strategy amount (matches the Debt Planner schedule; no freed-minimum rollover)
+  const focusExtra = Math.round(extraPayment * 100) / 100;
 
   if (debts.length === 0) {
     if (!silent) alert('No debts found in Debt Planner.');
