@@ -1976,8 +1976,16 @@ const runDebtPlannerSync = async (silent = false) => {
   if (strategy === 'snowball') activeDebts.sort((a, b) => a.balance - b.balance);
   else activeDebts.sort((a, b) => b.apr - a.apr);
   const focusDebtId = activeDebts[0]?.id || null;
-  // Focus bill = its minimum + the strategy amount (matches the Debt Planner schedule; no freed-minimum rollover)
-  const focusExtra = Math.round(extraPayment * 100) / 100;
+  // Same month-1 split as the Debt Planner schedule: the strategy amount goes to the focus debt, capped at what it
+  // owes (with a month of interest); any leftover spills to the next target debt as extra on top of its minimum.
+  const extraFor = {};
+  let pool = Math.round(extraPayment * 100) / 100;
+  for (const d of activeDebts) {
+    if (pool <= 0.005) break;
+    const owed = d.balance * (1 + (d.apr || 0) / 1200);
+    const x = Math.max(0, Math.min(pool, owed - (d.minPayment || 0)));
+    if (x > 0.005) { extraFor[d.id] = Math.round(x * 100) / 100; pool -= x; }
+  }
 
   if (debts.length === 0) {
     if (!silent) alert('No debts found in Debt Planner.');
@@ -1991,11 +1999,12 @@ const runDebtPlannerSync = async (silent = false) => {
   let added = 0, updated = 0;
   debts.forEach(debt => {
     const existingIdx = state.bills.findIndex(b => b.debtId === debt.id);
-    const isFocus = debt.id === focusDebtId && focusExtra > 0;
+    const debtExtra = extraFor[debt.id] || 0;
+    const isFocus = debtExtra > 0;
     const baseMin = debt.minPayment || 0;
-    const newAmount = debt.balance > 0.005 ? baseMin + (isFocus ? focusExtra : 0) : 0;
+    const newAmount = debt.balance > 0.005 ? Math.round((baseMin + debtExtra) * 100) / 100 : 0;
     const displayName = isFocus
-      ? `${debt.name} (min $${baseMin} + $${focusExtra} focus)`
+      ? `${debt.name} (min $${baseMin} + $${debtExtra} ${debt.id === focusDebtId ? 'focus' : 'extra'})`
       : debt.name;
     if (existingIdx >= 0) {
       const existing = state.bills[existingIdx];
